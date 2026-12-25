@@ -1,7 +1,5 @@
 # Fast Food Tüketiminin Sağlık Üzerindeki Etkisi (Regresyon Analizi)
 
-**Canlı Rapor:** [İnteraktif HTML Raporunu Görüntülemek İçin Tıklayın](https://selenbgrynk.github.io/fast-food-health-impact-analysis/)
-
 Bu proje, fast food tüketimi ve yaşam tarzı alışkanlıklarının genel sağlık skoru (`Overall_Health_Score`) üzerindeki etkisini R dili kullanarak çoklu doğrusal regresyon analizi ile incelemektedir.
 
 ## Projenin Amacı ve Kapsamı
@@ -27,5 +25,4 @@ Bu proje, fast food tüketimi ve yaşam tarzı alışkanlıklarının genel sağ
 ## Dosya Yapısı
 * `proje.pdf`: Doğrudan GitHub üzerinden önizlenebilen PDF raporu
 * `proje.Rmd`: Analizin tüm R kodlarını ve açıklamalarını içeren R Markdown dosyası
-* `index.html`: GitHub Pages üzerinden yayınlanan interaktif HTML raporu
 * `fastfood.csv`: Analizde kullanılan veri seti
