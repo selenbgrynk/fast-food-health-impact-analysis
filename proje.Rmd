@@ -1,0 +1,172 @@
+---
+title: "Fast Food Tüketiminin Sağlık Üzerindeki Etkisi (Regresyon Analizi)"
+author: "Selen Bağrıyanık"
+date: "2026-01-02"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    theme: flatly
+  pdf_document: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+```
+
+```{r}
+library(mice)
+library(caret)
+library(lmtest)
+library(faraway)
+library(ggplot2)
+library(dplyr)
+library(broom)
+library(ggpubr)
+```
+
+
+```{r}
+fastfood <- read.csv("fastfood.csv", header = TRUE)
+names(fastfood)
+head(fastfood)
+str(fastfood)
+cat("Gözlem sayısı:", nrow(fastfood), "| Değişken sayısı:", ncol(fastfood), "\n")
+```
+
+```{r}
+# Sayısal sütunlar için korelasyon matrisi
+numeric_cols <- fastfood[sapply(fastfood, is.numeric)]
+cor(numeric_cols)
+```
+
+Missing (Eksik Değer) Kontrolü
+```{r}
+md.pattern(fastfood)
+```
+Veri seti içerisinde herhangi bir eksik değer gözükmemektedir.
+
+Veriyi Train-Test Olarak Parçalama
+Veriyi %80 train ve %20 test seti olacak şekilde ayırıyoruz.
+```{r}
+set.seed(123)
+indx <- sample(1:nrow(fastfood), size = 0.8 * nrow(fastfood)) 
+train <- fastfood[indx,]
+test <- fastfood[-indx,]
+```
+
+
+Model Kurulumu ve Karşılaştırma
+Model 1: Tüm Değişkenlerin Dahil Edilmesi
+```{r}
+model1 <- lm(Overall_Health_Score ~ ., data = train)
+summary(model1)
+```
+Modelin p-value değeri incelendiğinde genel olarak anlamlıdır. Ancak değişken bazında bakıldığında birçok faktörün istatistiksel olarak anlamsız olduğu görülmektedir.
+
+
+Model 2: Değişken Eleme (Stepwise Yaklaşımı)
+
+Daha sade ve anlamlı bir model elde etmek için anlamsız değişkenleri eliyoruz.
+```{r}
+model2 <- step(model1, direction = "both", trace = 0)
+summary(model2)
+```
+Both (Her İkisi): Her adımda hem yeni bir değişken eklemenin hem de mevcut bir değişkeni çıkarmanın AIC değerini düşürüp düşürmediğini kontrol eder. En esnek ve önerilen yöntemdir.
+Model 2 ile AIC değeri daha düşük, daha optimize bir model elde edilmiştir.
+
+
+Modellerin Test Verisi Üzerinden Karşılaştırılması
+```{r}
+prediction1 <- predict(model1, test)
+prediction2 <- predict(model2, test)
+
+karsilastirma <- data.frame(
+    "R2" = c(R2(prediction1, test$Overall_Health_Score), R2(prediction2, test$Overall_Health_Score)),
+    "RMSE" = c(RMSE(prediction1, test$Overall_Health_Score), RMSE(prediction2, test$Overall_Health_Score)),
+    "MAE" = c(MAE(prediction1, test$Overall_Health_Score), MAE(prediction2, test$Overall_Health_Score)),
+    "AIC" = c(AIC(model1), AIC(model2)),
+    "BIC" = c(BIC(model1), BIC(model2))
+)
+row.names(karsilastirma) <- c("model1", "model2")
+karsilastirma
+```
+Karşılaştırma metriklerini incelediğimizde, Model 2'nin hem AIC (3097.9) hem de BIC (3115.7) değerleri Model 1'den daha düşüktür. Bu, Model 2'nin daha az karmaşık ve daha iyi bir model olduğunu gösterir.
+
+
+Model Varsayım Kontrolleri (Model 2 Üzerinden)
+Değişen Varyans Durumu
+```{r}
+bptest(model2)
+```
+p-value = 0.5329 olduğundan ( > 0.05) H0 reddedilemez. Yani hataların varyansı sabittir, değişen varyans problemi yoktur.
+
+Hataların Normal Dağılımı
+```{r}
+shapiro.test(residuals(model2))
+```
+p-value değeri oldukça küçük çıkmıştır. Bu durumda hataların normal dağılması varsayımı ihlal edilmiştir. Aykırı değerleri temizleyerek normaliteyi iyileştirmeye çalışalım.
+
+
+Aykırı Değer Analizi
+Cook's Distance (Cook Uzaklığı) kullanarak aykırı gözlemleri tespit ediyoruz.
+```{r}
+dist <- cooks.distance(model2)
+olcut <- 4 / length(dist)
+outliers <- which(dist > olcut)
+
+trainsetrem <- train[-outliers,]
+```
+
+
+Aykırıları Çıkardıktan Sonra Model (Model2rem)
+```{r}
+model2rem <- lm(formula(model2), data = trainsetrem)
+summary(model2rem)
+```
+
+
+Değişken Dönüşümü (Logaritmik Model - Model2rem1)
+Normaliteyi sağlamak için bağımlı değişkene log dönüşümü uyguluyoruz.
+```{r}
+log_formula <- as.formula(paste("log(Overall_Health_Score) ~", as.character(formula(model2))[3]))
+model2rem1 <- lm(log_formula, data = trainsetrem)
+summary(model2rem1)
+```
+
+
+
+Nihai Model Karşılaştırması
+Şimdi aykırıları temizlenmiş model (Model2rem) ile log dönüşümü yapılmış modeli (Model2rem1) karşılaştıralım:
+```{r}
+prediction3 <- predict(model2rem, test)
+prediction4 <- exp(predict(model2rem1, test)) # Log'dan geri dönüş
+
+karsilastirma_son <- data.frame(
+    "R2" = c(R2(prediction3, test$Overall_Health_Score), R2(prediction4, test$Overall_Health_Score)),
+    "RMSE" = c(RMSE(prediction3, test$Overall_Health_Score), RMSE(prediction4, test$Overall_Health_Score)),
+    "MAE" = c(MAE(prediction3, test$Overall_Health_Score), MAE(prediction4, test$Overall_Health_Score)),
+    "AIC" = c(AIC(model2rem), AIC(model2rem1)),
+    "BIC" = c(BIC(model2rem), BIC(model2rem1))
+)
+row.names(karsilastirma_son) <- c("model2rem", "model2rem1")
+karsilastirma_son
+```
+
+
+Nihai Modelin Varsayım Kontrolü (Model2rem1)
+Normal Dağılım Kontrolü
+```{r}
+shapiro.test(residuals(model2rem1))
+```
+Log dönüşümü sonrası p-value değeri yükselmiş ve modelin normalite varsayımı ilk modele göre iyileşmiştir.
+
+
+Çoklu Doğrusallık (Multicollinearity) Kontrolü
+```{r}
+vif(model2rem1)
+```
+Tüm VIF değerleri 10'un (ve hatta 5'in) altındadır. Modelde çoklu doğrusallık problemi bulunmamaktadır. modelindeki bağımsız değişkenlerin (yaş, spor saati, uyku saati vb.) birbirine ne kadar benzediğini veya birbirini ne kadar tekrar ettiğini ölçer.
+
+NİHAİ SONUÇ
+Fast Food verisi üzerinde yapılan analizler sonucunda; anlamsız değişkenlerin elendiği, aykırı gözlemlerin temizlendiği ve normaliteyi sağlamak adına logaritmik dönüşümün uygulandığı Model2rem1 modeli en başarılı sonuçları vermiştir. Test setindeki R², RMSE ve MAE değerleri, bu modelin veriyi açıklama gücünün ve sadeliğinin en optimize dengede olduğunu göstermektedir.
