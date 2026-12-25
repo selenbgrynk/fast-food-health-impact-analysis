@@ -25,11 +25,7 @@ Bu proje, fast food tüketimi ve yaşam tarzı alışkanlıklarının genel sağ
 * **Nihai Model:** Test seti üzerinde geri dönüştürülmüş tahminlerle hesaplanan $R^2$, RMSE ve MAE metrikleri doğrultusunda `model2rem1` nihai model olarak seçilmiştir.
 
 ## Dosya Yapısı
+* `proje.pdf`: Doğrudan GitHub üzerinden önizlenebilen PDF raporu
 * `proje.Rmd`: Analizin tüm R kodlarını ve açıklamalarını içeren R Markdown dosyası
 * `index.html`: GitHub Pages üzerinden yayınlanan interaktif HTML raporu
 * `fastfood.csv`: Analizde kullanılan veri seti
-
-## Katkıda Bulunanlar
-* Melda Taçyıldız
-* Selen Bağrıyanık
-* Kutay Kabak
